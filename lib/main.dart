@@ -22,7 +22,16 @@ class JarvisApp extends StatelessWidget {
         brightness: Brightness.dark,
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF00C8FF),
-        scaffoldBackgroundColor: const Color(0xFF07111F),
+        scaffoldBackgroundColor: const Color(0xFF07101B),
+        cardTheme: const CardTheme(
+          color: Color(0xFF111C2D),
+          elevation: 0,
+          margin: EdgeInsets.zero,
+        ),
+        navigationBarTheme: const NavigationBarThemeData(
+          backgroundColor: Color(0xFF0A1422),
+          indicatorColor: Color(0x253BC9FF),
+        ),
       ),
       home: const JarvisHome(),
     );
@@ -247,14 +256,30 @@ class _JarvisHomeState extends State<JarvisHome> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('JARVIS'),
-        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.radar, color: Color(0xFF38CFFF), size: 22),
+            SizedBox(width: 9),
+            Text(
+              'JARVIS',
+              style: TextStyle(
+                letterSpacing: 3,
+                fontWeight: FontWeight.w700,
+                fontSize: 17,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Sprachausgabe testen',
             onPressed: () => _tts.speak('Jarvis ist bereit.'),
             icon: const Icon(Icons.volume_up),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: pages[_selectedIndex],
@@ -279,71 +304,437 @@ class _JarvisHomeState extends State<JarvisHome> {
   }
 
   Widget _chatPage() {
-    return Column(
-      children: [
-        Expanded(
-          child: _messages.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? 'Guten Morgen'
+        : hour < 18
+            ? 'Guten Tag'
+            : 'Guten Abend';
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF07101B), Color(0xFF0A1727), Color(0xFF08111E)],
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 850;
+          final content = <Widget>[
+            Expanded(
+              flex: wide ? 5 : 0,
+              child: _dashboardOverview(greeting),
+            ),
+            if (wide) const SizedBox(width: 18),
+            Expanded(
+              flex: wide ? 7 : 0,
+              child: _chatPanel(),
+            ),
+          ];
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              wide ? 28 : 14,
+              8,
+              wide ? 28 : 14,
+              12,
+            ),
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: content,
+                  )
+                : Column(
                     children: [
-                      Icon(Icons.radar, size: 72, color: Color(0xFF00C8FF)),
-                      SizedBox(height: 16),
-                      Text('Bereit.', style: TextStyle(fontSize: 24)),
-                      SizedBox(height: 8),
-                      Text('Tippe oder sprich einen Befehl'),
+                      _dashboardOverview(greeting),
+                      const SizedBox(height: 14),
+                      Expanded(child: _chatPanel()),
                     ],
                   ),
-                )
-              : ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _messages.length,
-                  itemBuilder: (context, index) {
-                    final message = _messages[index];
-                    return Align(
-                      alignment: message.user ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 620),
-                        margin: const EdgeInsets.symmetric(vertical: 5),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        decoration: BoxDecoration(
-                          color: message.user
-                              ? const Color(0xFF0A89B9)
-                              : const Color(0xFF15263A),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(message.text),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Row(
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _dashboardOverview(String greeting) {
+    final activeReminders =
+        _reminders.where((reminder) => reminder.active).length;
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF12304B), Color(0xFF0C1D30)],
+            ),
+            border: Border.all(color: const Color(0x332FC4FF)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _input,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: _send,
-                  decoration: const InputDecoration(
-                    hintText: 'Nachricht oder Befehl...',
-                    filled: true,
-                    border: OutlineInputBorder(),
+              Row(
+                children: [
+                  const Icon(Icons.radar, color: Color(0xFF4DD5FF), size: 32),
+                  const Spacer(),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF183B32),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.circle, color: Color(0xFF55DBA4), size: 8),
+                        SizedBox(width: 7),
+                        Text(
+                          'SYSTEM ONLINE',
+                          style: TextStyle(
+                            color: Color(0xFF82EFC1),
+                            fontSize: 10,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                greeting,
+                style: const TextStyle(
+                  color: Color(0xFF9CB1C6),
+                  fontSize: 14,
+                  letterSpacing: 0.2,
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: () => _send(_input.text),
-                icon: const Icon(Icons.send),
+              const SizedBox(height: 5),
+              const Text(
+                'Womit kann ich helfen?',
+                style: TextStyle(
+                  fontSize: 25,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _statusCard(
+                Icons.notifications_active_outlined,
+                'Erinnerungen',
+                '$activeReminders aktiv',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _statusCard(
+                Icons.wb_sunny_outlined,
+                'Morgenmodus',
+                _morningTime.format(context),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          'SCHNELLACTIONS',
+          style: TextStyle(
+            color: Color(0xFF8292A5),
+            fontSize: 11,
+            letterSpacing: 1.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _quickAction(
+          Icons.wb_sunny_outlined,
+          'Morgenbriefing',
+          'Aktuellen Status vorlesen',
+          'Morgenbriefing',
+        ),
+        const SizedBox(height: 8),
+        _quickAction(
+          Icons.add_alarm_outlined,
+          'Erinnerung',
+          'Neue Aufgabe speichern',
+          null,
+          onTap: _addReminder,
+        ),
+        const SizedBox(height: 8),
+        _quickAction(
+          Icons.navigation_outlined,
+          'Navigation',
+          'Ein Ziel öffnen',
+          'Navigiere zum nächsten Bahnhof',
+        ),
       ],
+    );
+  }
+
+  Widget _statusCard(IconData icon, String title, String value) {
+    return Container(
+      height: 100,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101C2B),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x1AFFFFFF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: const Color(0xFF67D0F7), size: 20),
+          const Spacer(),
+          Text(
+            title,
+            style: const TextStyle(color: Color(0xFF92A4B7), fontSize: 11),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickAction(
+    IconData icon,
+    String title,
+    String subtitle,
+    String? command, {
+    VoidCallback? onTap,
+  }) {
+    return Material(
+      color: const Color(0xFF101C2B),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap ?? () => _send(command ?? ''),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0x1AFFFFFF)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: const Color(0x1A45C4FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: const Color(0xFF67D0F7), size: 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Color(0xFF8292A5),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right,
+                  color: Color(0xFF66798C), size: 19),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chatPanel() {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xE50D1826),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0x22FFFFFF)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0x221BC9FF),
+                  ),
+                  child: const Icon(
+                    Icons.radar,
+                    color: Color(0xFF63D7FF),
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Jarvis',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    Text(
+                      'Persönlicher Assistent',
+                      style: TextStyle(
+                        color: Color(0xFF8292A5),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF55DBA4),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0x12FFFFFF)),
+          Expanded(
+            child: _messages.isEmpty
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.graphic_eq,
+                          size: 54,
+                          color: Color(0xFF3AADD4),
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Bereit für deinen nächsten Auftrag',
+                          style: TextStyle(
+                            color: Color(0xFF9FB0C1),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final message = _messages[index];
+                      return Align(
+                        alignment: message.user
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 620),
+                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            color: message.user
+                                ? const Color(0xFF147CA5)
+                                : const Color(0xFF17283A),
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft: Radius.circular(
+                                message.user ? 16 : 4,
+                              ),
+                              bottomRight: Radius.circular(
+                                message.user ? 4 : 16,
+                              ),
+                            ),
+                          ),
+                          child: Text(message.text),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _input,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: _send,
+                    decoration: InputDecoration(
+                      hintText: 'Nachricht oder Befehl...',
+                      hintStyle: const TextStyle(color: Color(0xFF71849A)),
+                      filled: true,
+                      fillColor: const Color(0xFF101C2B),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF31AFE0),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: IconButton(
+                    onPressed: () => _send(_input.text),
+                    icon: const Icon(Icons.arrow_upward, size: 21),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
