@@ -63,8 +63,9 @@ jobs:
       - run: Copy-Item -Recurse lib jarvis_assistant_build\lib
       - run: Copy-Item pubspec.yaml jarvis_assistant_build\pubspec.yaml
       - run: Copy-Item analysis_options.yaml jarvis_assistant_build\analysis_options.yaml
-      - run: (Get-Content jarvis_assistant_build\windows\CMakeLists.txt) -replace 'Visual Studio 16 2019','Visual Studio 17 2022' | Set-Content jarvis_assistant_build\windows\CMakeLists.txt
-      - run: cd jarvis_assistant_build; flutter pub get; flutter build windows --release
+      - run: cd jarvis_assistant_build; flutter pub get
+      - run: Get-ChildItem -Recurse -File -Filter CMakeLists.txt | ForEach-Object { $c = Get-Content $_.FullName -Raw; $c = $c -replace 'Visual Studio 16 2019','Visual Studio 17 2022'; Set-Content -Path $_.FullName -Value $c }
+      - run: cd jarvis_assistant_build; flutter build windows --release
       - uses: actions/upload-artifact@v4
         with:
           name: jarvis-windows
