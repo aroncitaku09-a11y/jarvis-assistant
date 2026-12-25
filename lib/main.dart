@@ -54,6 +54,8 @@ class _JarvisHomeState extends State<JarvisHome> {
   final List<_Reminder> _reminders = [];
   bool _listening = false;
   bool _speechReady = false;
+  bool _wakeWordEnabled = true;
+  bool _wakeListening = false;
   int _selectedIndex = 0;
   TimeOfDay _morningTime = const TimeOfDay(hour: 7, minute: 30);
 
@@ -66,6 +68,7 @@ class _JarvisHomeState extends State<JarvisHome> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getStringList('jarvis_reminders') ?? [];
+    final wakeWordEnabled = prefs.getBool('wake_word_enabled') ?? true;
     setState(() {
       _reminders
         ..clear()
@@ -75,13 +78,25 @@ class _JarvisHomeState extends State<JarvisHome> {
       if (hour != null && minute != null) {
         _morningTime = TimeOfDay(hour: hour, minute: minute);
       }
+      _wakeWordEnabled = wakeWordEnabled;
     });
     await _tts.setSpeechRate(0.48);
     await _tts.setPitch(1.0);
     _speechReady = await _speech.initialize(
       onError: (_) => setState(() => _listening = false),
-      onStatus: (_) {},
+      onStatus: (status) {
+        if (status == 'done' &&
+            _wakeWordEnabled &&
+            !_wakeListening &&
+            !_listening &&
+            mounted) {
+          _startWakeListening();
+        }
+      },
     );
+    if (_speechReady && _wakeWordEnabled) {
+      await _startWakeListening();
+    }
   }
 
   Future<void> _saveReminders() async {
@@ -216,6 +231,7 @@ class _JarvisHomeState extends State<JarvisHome> {
       setState(() => _listening = false);
       return;
     }
+    _wakeListening = false;
     if (!_speechReady) {
       await _load();
     }
@@ -235,6 +251,53 @@ class _JarvisHomeState extends State<JarvisHome> {
       listenMode: ListenMode.confirmation,
       localeId: 'de-DE',
     );
+  }
+
+  Future<void> _startWakeListening() async {
+    if (!_speechReady ||
+        !_wakeWordEnabled ||
+        _wakeListening ||
+        _listening ||
+        kIsWeb) {
+      return;
+    }
+    _wakeListening = true;
+    await _speech.listen(
+      onResult: (result) {
+        final heard = result.recognizedWords.toLowerCase().trim();
+        if (!heard.contains('hey jarvis') && !heard.startsWith('jarvis')) {
+          return;
+        }
+        _wakeListening = false;
+        _speech.stop();
+        var command = heard
+            .replaceFirst(RegExp(r'^hey\s+jarvis[\s,:-]*'), '')
+            .replaceFirst(RegExp(r'^jarvis[\s,:-]*'), '')
+            .trim();
+        if (command.isEmpty) {
+          command = 'Hallo';
+        } else {
+          command = command[0].toUpperCase() + command.substring(1);
+        }
+        _send(command);
+      },
+      listenMode: ListenMode.dictation,
+      listenFor: const Duration(seconds: 8),
+      pauseFor: const Duration(seconds: 3),
+      localeId: 'de-DE',
+    );
+  }
+
+  Future<void> _setWakeWord(bool enabled) async {
+    setState(() => _wakeWordEnabled = enabled);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('wake_word_enabled', enabled);
+    if (enabled) {
+      await _startWakeListening();
+    } else {
+      _wakeListening = false;
+      await _speech.stop();
+    }
   }
 
   Future<void> _editMorningTime() async {
@@ -845,6 +908,17 @@ class _JarvisHomeState extends State<JarvisHome> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Card(
+          child: SwitchListTile(
+            secondary: const Icon(Icons.record_voice_over),
+            title: const Text('Hey Jarvis aktivieren'),
+            subtitle: const Text(
+              'Erkennt „Hey Jarvis“ und öffnet den Sprachbefehl.',
+            ),
+            value: _wakeWordEnabled,
+            onChanged: kIsWeb ? null : _setWakeWord,
+          ),
+        ),
         const Card(
           child: ListTile(
             leading: Icon(Icons.security),
